@@ -51,6 +51,7 @@ jobs:
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
           echo "Project archive reconstructed and validated."
 
+      # Keep SVG rasterizer available for RPM launcher icons.
       - name: Install build utilities
         run: |
           sudo apt-get update
