@@ -93,6 +93,7 @@ jobs:
           APP_NAME: cnc_bossfights
           APP_TITLE: CnC-BossFights
           PERMISSIONS: Internet
+          AURORA_BUILD_IMAGE: hub.omp.ru/public/sdk-build-tools:5.2.1.200
         run: |
           cd "$PROJECT_DIR"
           GAME_DIR="$PROJECT_DIR" "$GITHUB_WORKSPACE/godot-to-aurora/scripts/build_x86_64_rpm.sh" --strict-sdk
