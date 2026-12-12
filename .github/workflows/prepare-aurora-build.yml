@@ -51,6 +51,28 @@ jobs:
           cd "$PROJECT_DIR"
           "$GITHUB_WORKSPACE/godot-to-aurora/scripts/fetch_engine.sh"
 
+      - name: Install Aurora SDK 5.2.1.200 build container
+        shell: bash
+        run: |
+          set -euo pipefail
+          IMAGE="hub.omp.ru/public/sdk-build-tools:5.2.1.200"
+          docker pull "$IMAGE"
+          mkdir -p "$HOME/AuroraOS/sdk/5.2.1.200/tools"
+          cat > "$HOME/AuroraOS/sdk/5.2.1.200/tools/run" <<'RUN_EOF'
+          #!/usr/bin/env bash
+          set -euo pipefail
+          : "${WORKSPACE_DIR:?WORKSPACE_DIR is required}"
+          IMAGE="hub.omp.ru/public/sdk-build-tools:5.2.1.200"
+          args=()
+          for arg in "$@"; do
+            args+=("${arg//"$WORKSPACE_DIR"/\/workspace}")
+          done
+          exec docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp \
+            -v "$WORKSPACE_DIR:/workspace" -w /workspace "$IMAGE" "${args[@]}"
+          RUN_EOF
+          chmod +x "$HOME/AuroraOS/sdk/5.2.1.200/tools/run"
+          docker run --rm "$IMAGE" bash -lc 'command -v rpmbuild && rpm --version'
+
       - name: Check Aurora SDK and x86_64 build prerequisites
         shell: bash
         env:
@@ -58,6 +80,7 @@ jobs:
           APP_NAME: cnc_bossfights
           APP_TITLE: CnC-BossFights
           PERMISSIONS: Internet
+          AURORA_BUILD_IMAGE: hub.omp.ru/public/sdk-build-tools:5.2.1.200
         run: |
           set -o pipefail
           cd "$PROJECT_DIR"
