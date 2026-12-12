@@ -1,0 +1,37 @@
+name: Check GitHub Actions runner
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/runner-check.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  diagnose:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Show runner environment
+        shell: bash
+        run: |
+          set -euxo pipefail
+          echo "=== OS / architecture ==="
+          uname -a
+          cat /etc/os-release
+          echo "=== Docker ==="
+          docker --version
+          docker info --format '{{.ServerVersion}}' || true
+          echo "=== KVM ==="
+          if [ -e /dev/kvm ]; then
+            ls -l /dev/kvm
+            test -r /dev/kvm && test -w /dev/kvm && echo "KVM device accessible"
+          else
+            echo "/dev/kvm is NOT present"
+          fi
+          echo "=== CPU virtualization flags ==="
+          grep -m1 -Eo 'vmx|svm' /proc/cpuinfo || true
+          echo "=== Disk space ==="
+          df -h
