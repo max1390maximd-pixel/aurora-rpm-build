@@ -55,14 +55,14 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          IMAGE="hub.omp.ru/public/sdk-build-tools:5.2.1.200"
+          IMAGE="hub.omp.ru/public/sdk-build-tools:5.2.1"
           docker pull "$IMAGE"
           mkdir -p "$HOME/AuroraOS/sdk/5.2.1.200/tools"
           cat > "$HOME/AuroraOS/sdk/5.2.1.200/tools/run" <<'RUN_EOF'
           #!/usr/bin/env bash
           set -euo pipefail
           : "${WORKSPACE_DIR:?WORKSPACE_DIR is required}"
-          IMAGE="hub.omp.ru/public/sdk-build-tools:5.2.1.200"
+          IMAGE="hub.omp.ru/public/sdk-build-tools:5.2.1"
           args=()
           for arg in "$@"; do
             args+=("${arg//"$WORKSPACE_DIR"/\/workspace}")
@@ -80,7 +80,7 @@ jobs:
           APP_NAME: cnc_bossfights
           APP_TITLE: CnC-BossFights
           PERMISSIONS: Internet
-          AURORA_BUILD_IMAGE: hub.omp.ru/public/sdk-build-tools:5.2.1.200
+          AURORA_BUILD_IMAGE: hub.omp.ru/public/sdk-build-tools:5.2.1
         run: |
           set -o pipefail
           cd "$PROJECT_DIR"
@@ -93,7 +93,7 @@ jobs:
           APP_NAME: cnc_bossfights
           APP_TITLE: CnC-BossFights
           PERMISSIONS: Internet
-          AURORA_BUILD_IMAGE: hub.omp.ru/public/sdk-build-tools:5.2.1.200
+          AURORA_BUILD_IMAGE: hub.omp.ru/public/sdk-build-tools:5.2.1
         run: |
           cd "$PROJECT_DIR"
           GAME_DIR="$PROJECT_DIR" "$GITHUB_WORKSPACE/godot-to-aurora/scripts/build_x86_64_rpm.sh" --strict-sdk
