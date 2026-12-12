@@ -28,7 +28,7 @@ jobs:
           unzip -tq cnc-B-aurora-placeholder.zip
           mkdir source
           unzip -q cnc-B-aurora-placeholder.zip -d source
-          PROJECT_DIR="$(find source -name project.godot -printf '%h\n' -quit)"
+          PROJECT_DIR="$(find "$GITHUB_WORKSPACE/source" -name project.godot -printf '%h\n' -quit)"
           test -n "$PROJECT_DIR"
           test -f "$PROJECT_DIR/export_presets.cfg"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
