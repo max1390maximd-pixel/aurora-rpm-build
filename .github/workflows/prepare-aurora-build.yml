@@ -54,7 +54,8 @@ jobs:
           PERMISSIONS: Internet
         run: |
           set -o pipefail
-          ./godot-to-aurora/scripts/build_x86_64_rpm.sh --check --strict-sdk 2>&1 | tee aurora-preflight.log
+          cd "$PROJECT_DIR"
+          "$GITHUB_WORKSPACE/godot-to-aurora/scripts/build_x86_64_rpm.sh" --check --strict-sdk 2>&1 | tee "$GITHUB_WORKSPACE/aurora-preflight.log"
 
       - name: Upload reconstructed project and diagnostics
         if: always()
