@@ -31,6 +31,23 @@ jobs:
           PROJECT_DIR="$(find "$GITHUB_WORKSPACE/source" -name project.godot -printf '%h\n' -quit)"
           test -n "$PROJECT_DIR"
           test -f "$PROJECT_DIR/export_presets.cfg"
+          if [ ! -f "$PROJECT_DIR/icon.svg" ]; then
+            cat > "$PROJECT_DIR/icon.svg" <<'ICON_EOF'
+          <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+            <defs>
+              <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="#172554"/>
+                <stop offset="1" stop-color="#0f766e"/>
+              </linearGradient>
+            </defs>
+            <rect width="512" height="512" rx="104" fill="url(#bg)"/>
+            <path d="M142 130l240 240M370 116L142 356" fill="none" stroke="#f8fafc" stroke-width="34" stroke-linecap="round"/>
+            <path d="M116 104l64 64m152 152l64 64M396 90l-64 64M180 306l-64 64" fill="none" stroke="#fbbf24" stroke-width="22" stroke-linecap="round"/>
+            <circle cx="256" cy="256" r="44" fill="#fbbf24" stroke="#f8fafc" stroke-width="12"/>
+          </svg>
+          ICON_EOF
+            echo "Generated neutral placeholder icon.svg for RPM packaging."
+          fi
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
           echo "Project archive reconstructed and validated."
 
