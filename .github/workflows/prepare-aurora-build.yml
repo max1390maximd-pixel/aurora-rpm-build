@@ -190,8 +190,8 @@ jobs:
           cleanup() { rm -rf "$SIGN_DIR"; }
           trap cleanup EXIT
           umask 077
-          printf '%s\\n' "$AURORA_SIGNING_KEY_PEM" > "$SIGN_DIR/regular_key.pem"
-          printf '%s\\n' "$AURORA_SIGNING_CERT_PEM" > "$SIGN_DIR/regular_cert.pem"
+          printf '%s\n' "$AURORA_SIGNING_KEY_PEM" > "$SIGN_DIR/regular_key.pem"
+          printf '%s\n' "$AURORA_SIGNING_CERT_PEM" > "$SIGN_DIR/regular_cert.pem"
           export KEY_PASSPHRASE="$AURORA_SIGNING_KEY_PASSPHRASE"
 
           mapfile -d '' RPM_FILES < <(find "$PROJECT_DIR/build/rpmbuild/RPMS" -type f -name '*.rpm' -print0)
@@ -203,9 +203,9 @@ jobs:
           for rpm_file in "${RPM_FILES[@]}"; do
             rpm_rel="${rpm_file#"$GITHUB_WORKSPACE"/}"
             echo "Signing $(basename "$rpm_file")"
-            docker run --rm --user "$(id -u):$(id -g)" \\
-              -e KEY_PASSPHRASE \\
-              -v "$GITHUB_WORKSPACE:/workspace" -w /workspace \\
+            docker run --rm --user "$(id -u):$(id -g)" \
+              -e KEY_PASSPHRASE \
+              -v "$GITHUB_WORKSPACE:/workspace" -w /workspace \
               "$AURORA_BUILD_IMAGE" bash -lc '
                 set -euo pipefail
                 command -v rpmsign-external
