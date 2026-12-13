@@ -95,7 +95,7 @@ jobs:
       - name: Check Aurora SDK and x86_64 build prerequisites
         shell: bash
         env:
-          ORG_NAME: ru.elternus
+          ORG_NAME: elternus.jdh.games
           APP_NAME: cnc
           APP_TITLE: CnC
           PERMISSIONS: Internet
@@ -108,7 +108,7 @@ jobs:
       - name: Build x86_64 RPM
         shell: bash
         env:
-          ORG_NAME: ru.elternus
+          ORG_NAME: elternus.jdh.games
           APP_NAME: cnc
           APP_TITLE: CnC
           PERMISSIONS: Internet
