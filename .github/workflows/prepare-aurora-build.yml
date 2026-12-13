@@ -92,6 +92,29 @@ jobs:
           chmod +x "$HOME/AuroraOS/sdk/5.2.1.200/tools/run"
           docker run --rm "$IMAGE" bash -lc 'command -v rpmbuild && rpm --version'
 
+      - name: Probe ARMv7HL SDK toolchain and RPM target
+        shell: bash
+        run: |
+          set +e
+          IMAGE="hub.omp.ru/public/sdk-build-tools:5.2.1"
+          docker run --rm "$IMAGE" bash -lc '
+            echo "=== RPM target macro ==="
+            rpm --target armv7hl-meego-linux-gnu --eval "%{_target_cpu} %{_target} %{_arch}"
+            echo "=== ARM compiler candidates ==="
+            for c in armv7hl-meego-linux-gnueabi-gcc armv7hl-meego-linux-gnu-gcc arm-linux-gnueabihf-gcc armv7hl-gcc; do
+              command -v "$c" || true
+            done
+            echo "=== Cross compiler commands ==="
+            compgen -c | grep -E "^(arm.*(gcc|g\+\+)|.*arm.*(gcc|g\+\+))$" | sort -u | head -80
+            echo "=== SDK/sysroot directories ==="
+            for d in /opt /usr/armv7hl-meego-linux-gnu /usr/armv7hl-meego-linux-gnueabi /usr/lib/gcc /usr/share; do
+              [ ! -e "$d" ] || ls -ld "$d"
+            done
+            echo "=== RPM platform ==="
+            rpm --eval "%{_host} %{_target_platform}"
+          ' 2>&1 | tee "$GITHUB_WORKSPACE/armv7hl-sdk-probe.log"
+          exit 0
+
       - name: Check Aurora SDK and x86_64 build prerequisites
         shell: bash
         env:
