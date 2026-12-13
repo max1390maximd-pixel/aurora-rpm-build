@@ -1,0 +1,175 @@
+name: Build Aurora ARMv7HL RPM
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/build-armv7hl.yml"
+      - ".github/scripts/enable-armv7hl.py"
+      - "cn-c-aurora-part01.bin"
+      - "cn-c-aurora-part02.bin"
+      - "cn-c-aurora-part03.bin"
+
+permissions:
+  contents: read
+
+jobs:
+  build-armv7hl:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Reassemble and validate project archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat cn-c-aurora-part01.bin cn-c-aurora-part02.bin cn-c-aurora-part03.bin > cn-c-aurora-source.zip
+          sha256sum cn-c-aurora-source.zip
+          unzip -tq cn-c-aurora-source.zip
+          mkdir source
+          unzip -q cn-c-aurora-source.zip -d source
+          PROJECT_DIR="$(find "$GITHUB_WORKSPACE/source" -name project.godot -printf '%h\n' -quit)"
+          test -n "$PROJECT_DIR"
+          test -f "$PROJECT_DIR/export_presets.cfg"
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          echo "Project archive reconstructed and validated."
+
+      - name: Install build utilities
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y git curl unzip rpm patchelf binutils imagemagick librsvg2-bin python3 python3-pip
+
+      - name: Fetch and extend Aurora build kit
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone --depth 1 https://github.com/infernogood/godot-to-aurora.git
+          touch godot-to-aurora/.gdignore
+          python3 "$GITHUB_WORKSPACE/.github/scripts/enable-armv7hl.py" "$GITHUB_WORKSPACE/godot-to-aurora"
+          bash -n godot-to-aurora/scripts/build_x86_64_rpm.sh
+          bash -n godot-to-aurora/scripts/lib/common.sh
+          "$GITHUB_WORKSPACE/godot-to-aurora/scripts/build_x86_64_rpm.sh" --version
+
+      - name: Fetch Aurora Godot editor and standard templates
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$PROJECT_DIR"
+          "$GITHUB_WORKSPACE/godot-to-aurora/scripts/fetch_engine.sh"
+
+      - name: Fetch and verify Aurora arm32 release template
+        shell: bash
+        run: |
+          set -euo pipefail
+          ENGINE_DIR="$HOME/.local/share/godot-to-aurora/engine"
+          mkdir -p "$ENGINE_DIR"
+          TEMPLATE="$ENGINE_DIR/auroraos_release.arm32"
+          curl -fL --retry 3 --connect-timeout 20 \
+            "https://github.com/savegame/godot/releases/download/4.7.2-auroraos1/auroraos_release.arm32" \
+            -o "$TEMPLATE.part"
+          echo "83cbb2615b9f06cb6c720f4d57449159cbcec412952e3e865ea52e289f2f2d30  $TEMPLATE.part" | sha256sum -c -
+          mv "$TEMPLATE.part" "$TEMPLATE"
+          chmod 0755 "$TEMPLATE"
+          file "$TEMPLATE"
+          readelf -h "$TEMPLATE" | grep -E "Class:.*ELF32|Machine:.*ARM|Flags:.*hard-float ABI"
+          readelf -A "$TEMPLATE" | grep -E "Tag_ABI_VFP_args: VFP registers"
+          echo "AURORA_TEMPLATE_ARMV7HL=$TEMPLATE" >> "$GITHUB_ENV"
+
+      - name: Install Aurora SDK 5.2.1.200 build container
+        shell: bash
+        run: |
+          set -euo pipefail
+          IMAGE="hub.omp.ru/public/sdk-build-tools:5.2.1"
+          docker pull "$IMAGE"
+          mkdir -p "$HOME/AuroraOS/sdk/5.2.1.200/tools"
+          cat > "$HOME/AuroraOS/sdk/5.2.1.200/tools/run" <<'RUN_EOF'
+          #!/usr/bin/env bash
+          set -euo pipefail
+          : "${WORKSPACE_DIR:?WORKSPACE_DIR is required}"
+          IMAGE="hub.omp.ru/public/sdk-build-tools:5.2.1"
+          args=()
+          for arg in "$@"; do
+            args+=("${arg//"$WORKSPACE_DIR"/\/workspace}")
+          done
+          exec docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp \
+            -v "$WORKSPACE_DIR:/workspace" -w /workspace "$IMAGE" "${args[@]}"
+          RUN_EOF
+          chmod +x "$HOME/AuroraOS/sdk/5.2.1.200/tools/run"
+          docker run --rm "$IMAGE" bash -lc '
+            command -v rpmbuild
+            rpm --target armv7hl-meego-linux-gnu --eval "%{_target_cpu} %{_target}"
+            command -v /opt/cross/bin/armv7hl-meego-linux-gnueabi-gcc
+          '
+
+      - name: Build ARMv7HL RPM
+        shell: bash
+        env:
+          ORG_NAME: elternus.jdh.games
+          APP_NAME: cnc
+          APP_TITLE: CnC
+          PERMISSIONS: Internet
+          AURORA_BUILD_IMAGE: hub.omp.ru/public/sdk-build-tools:5.2.1
+          AURORA_TEMPLATE_ARMV7HL: ${{ env.AURORA_TEMPLATE_ARMV7HL }}
+        run: |
+          set -euo pipefail
+          cd "$PROJECT_DIR"
+          GAME_DIR="$PROJECT_DIR" \
+            "$GITHUB_WORKSPACE/godot-to-aurora/scripts/build_x86_64_rpm.sh" \
+            --arch armv7hl --strict-sdk --no-xkbcommon 2>&1 | tee "$GITHUB_WORKSPACE/armv7hl-build.log"
+          RPM_FILE="$(find "$PROJECT_DIR/build/rpmbuild/RPMS/armv7hl" -maxdepth 1 -type f -name '*.rpm' -print -quit)"
+          test -n "$RPM_FILE"
+          rpm -qp --qf 'RPM architecture: %{ARCH}\nName: %{NAME}\nVersion: %{VERSION}-%{RELEASE}\n' "$RPM_FILE"
+          test "$(rpm -qp --qf '%{ARCH}' "$RPM_FILE")" = "armv7hl"
+          rpm -qp --requires "$RPM_FILE" > "$GITHUB_WORKSPACE/armv7hl-rpm-requires.txt"
+          echo "Built ARMv7HL package: $RPM_FILE"
+
+      - name: Sign ARMv7HL RPM with Aurora Regular developer certificate
+        shell: bash
+        env:
+          AURORA_SIGNING_KEY_PEM: ${{ secrets.AURORA_SIGNING_KEY_PEM }}
+          AURORA_SIGNING_CERT_PEM: ${{ secrets.AURORA_SIGNING_CERT_PEM }}
+          AURORA_SIGNING_KEY_PASSPHRASE: ${{ secrets.AURORA_SIGNING_KEY_PASSPHRASE }}
+          AURORA_BUILD_IMAGE: hub.omp.ru/public/sdk-build-tools:5.2.1
+        run: |
+          set -euo pipefail
+          if [[ -z "$AURORA_SIGNING_KEY_PEM" || -z "$AURORA_SIGNING_CERT_PEM" ]]; then
+            echo "::error::RPM signing secrets are missing."
+            exit 1
+          fi
+          SIGN_DIR="$GITHUB_WORKSPACE/.aurora-signing"
+          install -d -m 700 "$SIGN_DIR"
+          cleanup() { rm -rf "$SIGN_DIR"; }
+          trap cleanup EXIT
+          umask 077
+          printf '%s\n' "$AURORA_SIGNING_KEY_PEM" > "$SIGN_DIR/regular_key.pem"
+          printf '%s\n' "$AURORA_SIGNING_CERT_PEM" > "$SIGN_DIR/regular_cert.pem"
+          export KEY_PASSPHRASE="$AURORA_SIGNING_KEY_PASSPHRASE"
+          mapfile -d '' RPM_FILES < <(find "$PROJECT_DIR/build/rpmbuild/RPMS/armv7hl" -type f -name '*.rpm' -print0)
+          (( ${#RPM_FILES[@]} > 0 ))
+          for rpm_file in "${RPM_FILES[@]}"; do
+            rpm_rel="${rpm_file#"$GITHUB_WORKSPACE"/}"
+            echo "Signing $(basename "$rpm_file")"
+            docker run --rm --user "$(id -u):$(id -g)" \
+              -e KEY_PASSPHRASE \
+              -v "$GITHUB_WORKSPACE:/workspace" -w /workspace \
+              "$AURORA_BUILD_IMAGE" bash -lc '
+                set -euo pipefail
+                rpmsign-external sign --key /workspace/.aurora-signing/regular_key.pem --cert /workspace/.aurora-signing/regular_cert.pem "$1"
+                rpmsign-external dump "$1"
+              ' _ "/workspace/$rpm_rel"
+          done
+
+      - name: Upload ARMv7HL RPM and diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cnc-aurora-armv7hl
+          path: |
+            cn-c-aurora-source.zip
+            armv7hl-build.log
+            armv7hl-rpm-requires.txt
+            source/**/build/rpmbuild/RPMS/armv7hl/*.rpm
+          if-no-files-found: warn
+          retention-days: 7
