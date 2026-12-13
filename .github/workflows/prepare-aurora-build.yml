@@ -25,7 +25,7 @@ jobs:
         run: |
           set -euo pipefail
           cat cn-c-aurora-part01.bin cn-c-aurora-part02.bin cn-c-aurora-part03.bin > cn-c-aurora-source.zip
-          sha256sum cnc-B-aurora-placeholder.zip
+          sha256sum cn-c-aurora-source.zip
           unzip -tq cn-c-aurora-source.zip
           mkdir source
           unzip -q cn-c-aurora-source.zip -d source
