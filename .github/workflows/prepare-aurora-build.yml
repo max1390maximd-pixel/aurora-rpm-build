@@ -108,9 +108,9 @@ jobs:
       - name: Build x86_64 RPM
         shell: bash
         env:
-          ORG_NAME: ru.example
-          APP_NAME: cnc_bossfights
-          APP_TITLE: CnC-BossFights
+          ORG_NAME: ru.elternus
+          APP_NAME: cnc
+          APP_TITLE: CnC
           PERMISSIONS: Internet
           AURORA_BUILD_IMAGE: hub.omp.ru/public/sdk-build-tools:5.2.1
         run: |
