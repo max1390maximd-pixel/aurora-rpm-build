@@ -115,6 +115,37 @@ jobs:
           ' 2>&1 | tee "$GITHUB_WORKSPACE/armv7hl-sdk-probe.log"
           exit 0
 
+      - name: Inspect ARMv7HL compiler and sysroot
+        shell: bash
+        run: |
+          set +e
+          IMAGE="hub.omp.ru/public/sdk-build-tools:5.2.1"
+          docker run --rm "$IMAGE" bash -lc '
+            set +e
+            CC=/opt/cross/bin/armv7hl-meego-linux-gnueabi-gcc
+            CXX=/opt/cross/bin/armv7hl-meego-linux-gnueabi-g++
+            echo "=== Compiler identity ==="
+            "$CC" --version | head -2
+            "$CC" -dumpmachine
+            echo "=== Compiler sysroot ==="
+            "$CC" -print-sysroot
+            "$CC" -print-file-name=libc.so
+            "$CC" -print-search-dirs
+            echo "=== Sysroot layout ==="
+            find /usr/armv7hl-meego-linux-gnueabi -maxdepth 3 -type d 2>/dev/null | head -100
+            echo "=== Cross compiler specs ==="
+            "$CC" -v -E -x c /dev/null 2>&1 | tail -35
+            echo "=== Hard-float smoke test ==="
+            printf "%s\\n" "int main(void) { return 0; }" >/tmp/armv7hl-smoke.c
+            "$CC" /tmp/armv7hl-smoke.c -o /tmp/armv7hl-smoke
+            file /tmp/armv7hl-smoke
+            readelf -h /tmp/armv7hl-smoke | grep -E "Class:|Machine:|Flags:"
+            readelf -A /tmp/armv7hl-smoke | grep -E "Tag_ABI_VFP_args|Tag_CPU_arch" || true
+            echo "=== RPM target details ==="
+            rpmbuild --target armv7hl-meego-linux-gnu --showrc 2>&1 | grep -E "_target|_arch|optflags" | head -40
+          ' 2>&1 | tee "$GITHUB_WORKSPACE/armv7hl-toolchain-details.log"
+          exit 0
+
       - name: Check Aurora SDK and x86_64 build prerequisites
         shell: bash
         env:
@@ -148,6 +179,8 @@ jobs:
           path: |
             cn-c-aurora-source.zip
             aurora-preflight.log
+            armv7hl-sdk-probe.log
+            armv7hl-toolchain-details.log
             source/**/build/**/*.rpm
           if-no-files-found: warn
           retention-days: 7
