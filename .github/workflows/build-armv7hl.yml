@@ -111,7 +111,6 @@ jobs:
           APP_TITLE: CnC
           PERMISSIONS: Internet
           AURORA_BUILD_IMAGE: hub.omp.ru/public/sdk-build-tools:5.2.1
-          AURORA_TEMPLATE_ARMV7HL: ${{ env.AURORA_TEMPLATE_ARMV7HL }}
         run: |
           set -euo pipefail
           cd "$PROJECT_DIR"
