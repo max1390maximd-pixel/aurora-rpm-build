@@ -34,6 +34,17 @@ jobs:
           test -n "$PROJECT_DIR"
           test -f "$PROJECT_DIR/export_presets.cfg"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          # The Aurora kit expects a root-level SVG icon; embed the original PNG.
+          ICON_PNG="$PROJECT_DIR/assets/iconca.png"
+          test -f "$ICON_PNG"
+          ICON_B64="$(base64 -w0 "$ICON_PNG")"
+          cat > "$PROJECT_DIR/icon.svg" <<SVG_EOF
+          <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="512" height="512" viewBox="0 0 512 512">
+            <image width="512" height="512" preserveAspectRatio="xMidYMid meet" xlink:href="data:image/png;base64,$ICON_B64"/>
+          </svg>
+          SVG_EOF
+          test -s "$PROJECT_DIR/icon.svg"
+          echo "Created icon.svg from assets/iconca.png."
           echo "Project archive reconstructed and validated."
 
       - name: Install build utilities
