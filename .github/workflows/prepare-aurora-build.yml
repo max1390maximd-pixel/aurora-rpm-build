@@ -171,6 +171,49 @@ jobs:
           cd "$PROJECT_DIR"
           GAME_DIR="$PROJECT_DIR" "$GITHUB_WORKSPACE/godot-to-aurora/scripts/build_x86_64_rpm.sh" --strict-sdk
 
+      - name: Sign RPM packages with Aurora Regular developer certificate
+        shell: bash
+        env:
+          AURORA_SIGNING_KEY_PEM: ${{ secrets.AURORA_SIGNING_KEY_PEM }}
+          AURORA_SIGNING_CERT_PEM: ${{ secrets.AURORA_SIGNING_CERT_PEM }}
+          AURORA_SIGNING_KEY_PASSPHRASE: ${{ secrets.AURORA_SIGNING_KEY_PASSPHRASE }}
+          AURORA_BUILD_IMAGE: hub.omp.ru/public/sdk-build-tools:5.2.1
+        run: |
+          set -euo pipefail
+          if [[ -z "$AURORA_SIGNING_KEY_PEM" || -z "$AURORA_SIGNING_CERT_PEM" ]]; then
+            echo "::warning::RPM signing skipped. Add repository Actions secrets AURORA_SIGNING_KEY_PEM and AURORA_SIGNING_CERT_PEM to enable signing."
+            exit 0
+          fi
+
+          SIGN_DIR="$GITHUB_WORKSPACE/.aurora-signing"
+          install -d -m 700 "$SIGN_DIR"
+          cleanup() { rm -rf "$SIGN_DIR"; }
+          trap cleanup EXIT
+          umask 077
+          printf '%s\\n' "$AURORA_SIGNING_KEY_PEM" > "$SIGN_DIR/regular_key.pem"
+          printf '%s\\n' "$AURORA_SIGNING_CERT_PEM" > "$SIGN_DIR/regular_cert.pem"
+          export KEY_PASSPHRASE="$AURORA_SIGNING_KEY_PASSPHRASE"
+
+          mapfile -d '' RPM_FILES < <(find "$PROJECT_DIR/build/rpmbuild/RPMS" -type f -name '*.rpm' -print0)
+          if (( ${#RPM_FILES[@]} == 0 )); then
+            echo "::error::No RPM files found to sign."
+            exit 1
+          fi
+
+          for rpm_file in "${RPM_FILES[@]}"; do
+            rpm_rel="${rpm_file#"$GITHUB_WORKSPACE"/}"
+            echo "Signing $(basename "$rpm_file")"
+            docker run --rm --user "$(id -u):$(id -g)" \\
+              -e KEY_PASSPHRASE \\
+              -v "$GITHUB_WORKSPACE:/workspace" -w /workspace \\
+              "$AURORA_BUILD_IMAGE" bash -lc '
+                set -euo pipefail
+                command -v rpmsign-external
+                rpmsign-external sign --key /workspace/.aurora-signing/regular_key.pem --cert /workspace/.aurora-signing/regular_cert.pem "$1"
+                rpmsign-external dump "$1"
+              ' _ "/workspace/$rpm_rel"
+          done
+
       - name: Upload reconstructed project and diagnostics
         if: always()
         uses: actions/upload-artifact@v4
