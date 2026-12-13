@@ -2,6 +2,7 @@
 """Patch the upstream Aurora packaging kit with armv7hl/arm32 support."""
 from pathlib import Path
 import sys
+
 root = Path(sys.argv[1])
 build = root / "scripts/build_x86_64_rpm.sh"
 common = root / "scripts/lib/common.sh"
@@ -21,31 +22,33 @@ replace_once(build, "      --arch ARCH          x86_64 (эмулятор, по �
              "      --arch ARCH          x86_64 (эмулятор), aarch64 или armv7hl.")
 replace_once(build, "  AURORA_TEMPLATE_AARCH64=FILE    Шаблон auroraos_release.arm64.",
              "  AURORA_TEMPLATE_AARCH64=FILE    Шаблон auroraos_release.arm64.\n  AURORA_TEMPLATE_ARMV7HL=FILE    Шаблон auroraos_release.arm32.")
-replace_once(build,
-"""	aarch64)
+old_arch = """\taarch64)
 		TEMPLATE_ARCH="aarch64"
 		TEMPLATE_ASSET="auroraos_release.arm64"
 		RPM_TARGET="aarch64-meego-linux-gnu"
 		RPM_ARCH="aarch64"
 		;;
-	*)
-		kit_die "неподдерживаемый --arch '$TARGET_ARCH' (используйте x86_64 или aarch64)\"""",
-"""	aarch64)
+\t*)"""
+new_arch = """\taarch64)
 		TEMPLATE_ARCH="aarch64"
 		TEMPLATE_ASSET="auroraos_release.arm64"
 		RPM_TARGET="aarch64-meego-linux-gnu"
 		RPM_ARCH="aarch64"
 		;;
-	armv7hl)
+\tarmv7hl)
 		TEMPLATE_ARCH="arm32"
 		TEMPLATE_ASSET="auroraos_release.arm32"
 		RPM_TARGET="armv7hl-meego-linux-gnu"
 		RPM_ARCH="armv7hl"
 		;;
-	*)
-		kit_die "неподдерживаемый --arch '$TARGET_ARCH' (используйте x86_64, aarch64 или armv7hl)\"""")
+\t*)"""
+replace_once(build, old_arch, new_arch)
+replace_once(build,
+    'kit_die "неподдерживаемый --arch \x27$TARGET_ARCH\x27 (используйте x86_64 или aarch64)"',
+    'kit_die "неподдерживаемый --arch \x27$TARGET_ARCH\x27 (используйте x86_64, aarch64 или armv7hl)"')
 replace_once(build, "Скачайте готовый auroraos_release.arm64 через scripts/fetch_engine.sh.",
              "Скачайте готовый auroraos_release.arm32/arm64 из релиза Aurora Godot.")
+
 replace_once(common,
 """case "$want" in
 		x86_64|aarch64) ;;
@@ -87,18 +90,18 @@ replace_once(common,
 """aarch64|arm64|arm64-v8a)
 			arch="aarch64"
 			env_var="AURORA_TEMPLATE_AARCH64"
-			name="auroraos_\${mode}.arm64"
+			name="auroraos_${mode}.arm64"
 			;;
 		*)""",
 """aarch64|arm64|arm64-v8a)
 			arch="aarch64"
 			env_var="AURORA_TEMPLATE_AARCH64"
-			name="auroraos_\${mode}.arm64"
+			name="auroraos_${mode}.arm64"
 			;;
 		armv7hl|arm32|armv7)
 			arch="arm32"
 			env_var="AURORA_TEMPLATE_ARMV7HL"
-			name="auroraos_\${mode}.arm32"
+			name="auroraos_${mode}.arm32"
 			;;
 		*)""")
 print("ARMv7HL support patch applied.")
